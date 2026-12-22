@@ -113,8 +113,7 @@ brew install --cask kadaliao/tap/quickedit
 ```
 
 **手动**：从 [Releases](https://github.com/kadaliao/quickedit/releases/latest) 下载 DMG，把 QuickEdit 拖进「应用程序」。
-应用只做了 ad-hoc 签名，没有经过 Apple 公证：第一次打开如果被拦，到「系统设置 › 隐私与安全性」点「仍要打开」，
-或者运行 `xattr -dr com.apple.quarantine /Applications/QuickEdit.app`。要用 `qe` 命令：
+应用有 Developer ID 签名并经过 Apple 公证（0.6.0 及更早的版本没有，第一次打开要到「系统设置 › 隐私与安全性」点「仍要打开」）。要用 `qe` 命令：
 
 ```sh
 sudo mkdir -p /usr/local/bin
