@@ -175,10 +175,14 @@ func hasRecoveryCopies() bool {
 	return found
 }
 
+// appLocale asks the app, whose main loop answers: tests, which have none,
+// set another.
+var appLocale = func() string { return mygo.App.Locale() }
+
 // tr returns the Chinese or the English text, by the language the app
 // shows.
 func tr(zh, en string) string {
-	if strings.HasPrefix(mygo.App.Locale(), "zh") {
+	if strings.HasPrefix(appLocale(), "zh") {
 		return zh
 	}
 	return en

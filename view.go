@@ -34,6 +34,13 @@ type docView struct {
 	path     string // the file's, "" while untitled
 	markdown bool
 	mode     mode
+	// chosen tells that the format was chosen in the status bar, and
+	// detected that the text told it, rather than the file's name.
+	chosen, detected bool
+	// detectVersion is the buffer's version detectFormat last saw, and
+	// blank whether it had no text.
+	detectVersion uint64
+	blank         bool
 
 	// setVersion is the buffer's version the document last got.
 	setVersion uint64
@@ -62,12 +69,16 @@ func newDocWindow(doc *mygo.Document[content]) *mygo.Window {
 	v.st = &editor.State{Buffer: c.buf, Bindings: appBindings}
 	v.setVersion = c.buf.Version()
 	v.applyPath(doc.State().Path)
+	v.detectVersion, v.blank = noVersion, c.buf.Len() == 0
 	if v.markdown {
 		v.mode = modePreview
 		if settings.markdownSource || doc.State().Path == "" || c.snap.Len() == 0 {
 			v.mode = modeSource // nothing to preview yet: write
 		}
 	}
+	// Text an untitled document starts with, as a duplicate's, stays in
+	// the editor.
+	v.detectFormat()
 	v.applySettings()
 
 	v.win = takeWindow(v)
@@ -94,27 +105,6 @@ func newDocWindow(doc *mygo.Document[content]) *mygo.Window {
 		})
 	})
 	return v.win
-}
-
-// applyPath sets what the file's name tells: its language, and whether it
-// is Markdown.
-func (v *docView) applyPath(path string) {
-	v.path = path
-	name := filepath.Base(path)
-	v.markdown = isMarkdown(name)
-	if v.binary {
-		v.st.Buffer.SetLanguage(nil)
-		return
-	}
-	lang := editor.LanguageFor(name)
-	if lang == nil && path != "" {
-		lang = languageOfShebang(v.st.Buffer.Snapshot())
-	}
-	v.st.Buffer.SetLanguage(lang)
-	v.mdDir = filepath.Dir(path)
-	if path != "" {
-		v.md.LoadImage = markdown.FileImages(v.mdDir)
-	}
 }
 
 // applySettings sets the editor's options for the kind of file and the
@@ -192,8 +182,13 @@ func (v *docView) syncDocument() {
 
 func (v *docView) view(c *ui.Context) {
 	v.syncDocument()
+	v.show(c, v.doc.State())
+}
+
+// show shows the document, whose state is state.
+func (v *docView) show(c *ui.Context, state mygo.DocumentState) {
+	v.detectFormat()
 	t := c.Theme()
-	state := v.doc.State()
 	ui.Column(c).Fill().Children(func() {
 		switch {
 		case state.Conflict:
@@ -228,9 +223,11 @@ func (v *docView) view(c *ui.Context) {
 				v.preview(c)
 			}
 		})
+		// Before the status bar, whose menu asks for the focus of the
+		// next frame.
+		v.focusEditor = false
 		v.statusBar(c, state)
 	})
-	v.focusEditor = false
 }
 
 func (v *docView) banner(c *ui.Context, color ui.Color, msg string, buttons func()) {
@@ -256,7 +253,7 @@ func (v *docView) preview(c *ui.Context) {
 	buf := v.st.Buffer
 	if ver := buf.Version(); ver != v.mdVersion || v.mdText == "" {
 		v.mdVersion = ver
-		v.mdText = buf.String()
+		v.mdText = previewText(buf.String())
 	}
 	th := markdown.DefaultTheme(c.Theme())
 	th.FontSize = settings.fontSize + 2
@@ -297,11 +294,7 @@ func (v *docView) statusBar(c *ui.Context, state mygo.DocumentState) {
 			muted(tr("只读", "Read-only"))
 		}
 		if !v.binary {
-			lang := tr("纯文本", "Plain Text")
-			if l := v.st.Buffer.Language(); l != nil {
-				lang = l.Name
-			}
-			muted(lang)
+			v.formatMenu(c)
 			muted(v.enc.String())
 			if v.st.Buffer.LineEnding() == "\r\n" {
 				muted("CRLF")

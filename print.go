@@ -78,7 +78,7 @@ func (j printJob) html() string {
 	b.WriteString("<title>" + html.EscapeString(j.title) + "</title><style>" + printStyle() + "</style></head>")
 	if j.rendered {
 		b.WriteString(`<body class="md">`)
-		b.WriteString(markdownHTML(j.text.String(), j.dir))
+		b.WriteString(markdownHTML(previewText(j.text.String()), j.dir))
 	} else {
 		j.lines(&b)
 	}
