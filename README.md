@@ -22,7 +22,7 @@
 
 ## 为什么快
 
-- **原生，轻**：原生 GPU 绘制（[MyGo](https://github.com/egoist/mygo)），没有 Electron，没有 WebView，应用 12 MB。
+- **原生，轻**：原生 GPU 绘制（[MyGo](https://github.com/egoist/mygo)），没有 Electron，显示不用 WebView，应用 14 MB。
   冷启动打开 10.8 万行的 Go 文件 0.5 秒，比 Zed、Sublime Text、CotEditor、VS Code 都快。
 - **只排版看得见的行**：文件再大，第一屏也一样快；大文件多核并行读入，60 万行、44 MB 的日志冷启动 0.6 秒打开。
 - **开着窗口时开成标签页**：不用新建窗口，10.8 万行的 Go 文件 68 毫秒。
@@ -48,7 +48,7 @@
 
 **测法**：同一台 Mac（Apple M2，macOS 26），所有编辑器在同一次测试里、同样的状态下打开同样的文件，计时到内容带语法高亮显示完毕、
 窗口到最前面。Markdown 都显示源码，谁都不开语言服务器；Zed 设为信任文件，否则它的对话框会压暗编辑区。TextEdit 不做语法高亮，不参加。
-脚本和原始数据见 [bench/compare/](bench/compare/)。
+测的是 QuickEdit 0.2.1，当时应用 12 MB。脚本和原始数据见 [bench/compare/](bench/compare/)。
 
 <details>
 <summary>全部数据（毫秒，3 次中位数，粗体为每行最快）</summary>
@@ -93,8 +93,10 @@
 
 - **代码**按语言高亮，30 多种语言；没有扩展名的脚本按 `#!` 行识别。
 - **Markdown** 默认显示渲染结果，可以切到源码或并排显示。
-- **没有文件名也认得 Markdown**：往新建的空白文档里粘贴 Markdown，直接显示渲染结果。从终端复制来的、用 `┌─┬─┐` 线条画的表格，
-  预览里也显示成表格，原文不变。认错了就点右下角的格式名，可以换成 Markdown、纯文本或任何一种语言。
+- **没有文件名也认得 Markdown**：往新建的空白文档里粘贴 Markdown，直接显示渲染结果，⌘E 切回源码；
+  自己打字写出来的，只在右下角出现"源码 / 预览 / 并排"，不打断输入。
+- **换格式**：点右下角的格式名，可以选自动、纯文本、Markdown 或其他语言，有没有文件名都行。
+- **线条画的表格**：从终端复制来的、用 `┌─┬─┐` 画的表格，在 Markdown 的预览、打印和 PDF 里显示成真正的表格，原文不变。
 - **标签页**：窗口开着时，新打开的文件成为它的标签页；两个以上才显示标签栏。
 - **文件夹**：打开文件夹（⇧⌘O、`qe .`，或拖到程序坞图标上）时，窗口左边是它的文件树，常见格式各有图标；
   点文件在这个窗口里开成标签页，当前文件在树里高亮，文件夹里的变化随时更新。
@@ -160,6 +162,7 @@ git diff | qe -         # 打开命令的输出
 ```
 
 QuickEdit 在运行时，`qe` 经本地 socket 把文件交给它，比双击再快约 20 毫秒；没在运行时就用 `open` 启动它。
+`qe -` 把命令的输出存成临时的 `.txt`，按纯文本打开；要高亮或预览，点右下角的格式名换。
 
 ## 构建
 
@@ -174,10 +177,13 @@ make install   # 复制到 /Applications，qe 装到 ~/.local/bin
 
 QuickEdit 用的是打了补丁的 MyGo：`scripts/patch-mygo.sh` 把 MyGo v0.8.3 复制到 `.mygo/`，
 应用 `patches/mygo/` 下的补丁，`go.mod` 用 `replace` 指向它（`make` 会自动做这一步）。
-两个补丁：
+三个补丁：
 
 - `cjk-wrap.patch`：中文标点单独测量时会被排成半宽，导致中文行自动换行时超出窗口。上游修复后可以去掉。
 - `document-tabs.patch`：让多个文档共用一个窗口（标签页）：文档可以挂到窗口上、从窗口上取下，关闭时可以不关窗口。
+- `rope-build.patch`：打开大文件时用多个核心一起建文本结构，长文件载入更快。
+
+发布用 `scripts/release.sh`：用 Developer ID 签名、交给 Apple 公证，做好 DMG 和它的 SHA-256。需要的证书和公证凭据见脚本开头的说明。
 
 框架选型时的对比测试在 [bench/](bench/)：同一个"打开文件"的小程序分别用 MyGo、GPUI、iced、egui 和原生 AppKit 实现，
 结果见 [bench/RESULTS.md](bench/RESULTS.md)。
